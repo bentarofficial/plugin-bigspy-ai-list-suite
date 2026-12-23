@@ -17,35 +17,19 @@ function bsl_migrate() {
 	$saved = get_option( BSL_OPTION, array() );
 	$s     = is_array( $saved ) ? $saved : array();
 
-	$top = array(
-		'bigspy_api_url'        => 'api_url',
-		'bigspy_api_key'        => 'api_key',
-		'bigspy_serper_api_key' => 'serper_key',
-	);
-	foreach ( $top as $old => $new ) {
-		$value = get_option( $old, null );
-		if ( null !== $value && '' !== trim( (string) $value ) && ! isset( $s[ $new ] ) ) {
-			$s[ $new ] = trim( (string) $value );
-		}
-	}
-
-	$generator = array(
-		'bigspy_system_prompt'          => 'system_prompt',
-		'bigspy_web_research_enabled'   => 'web_research_enabled',
-		'bigspy_web_research_results'   => 'web_research_results',
-		'bigspy_max_dynamic_labels'     => 'max_dynamic_labels',
+	$analytics = array(
 		'bigspy_popular_window_days'    => 'popular_window_days',
 		'bigspy_popular_retention_days' => 'popular_retention',
 	);
-	$g = isset( $s['generator'] ) ? (array) $s['generator'] : array();
-	foreach ( $generator as $old => $new ) {
+	$g = (array) ( $s['analytics'] ?? $s['generator'] ?? array() );
+	foreach ( $analytics as $old => $new ) {
 		$value = get_option( $old, null );
 		if ( null !== $value && ! isset( $g[ $new ] ) ) {
-			$g[ $new ] = 'system_prompt' === $new ? (string) $value : absint( $value );
+			$g[ $new ] = absint( $value );
 		}
 	}
 	if ( $g ) {
-		$s['generator'] = $g;
+		$s['analytics'] = $g;
 	}
 
 	$bsi = get_option( 'bsi_settings', null );

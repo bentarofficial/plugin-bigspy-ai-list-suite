@@ -5,13 +5,11 @@ Requires PHP: 7.4
 Stable tag: 1.4.0
 License: GPL-2.0-or-later
 
-AI listing generator, post writer and site insights for directory websites.
+Listing analytics, site insights and embed badges for directory websites.
 
 == Description ==
 
-One plugin with three modules you can turn on or off: Listing Generator, Post Writer and Site Insights. It replaces BIGSPY AI LIST Generator, BIGSPY AI Post Writer and BigSpy Site Insights: on activation it turns those off and copies their settings.
-
-With BIGSPY AI Theme WP it uses the theme's AI Designer key, so the key is entered once.
+Choose the modules you need. Listing analytics includes Popular ranking, manual listing facts and affiliate click reports. Site Insights monitors websites and supplies traffic estimates. Embed badge provides a badge for listed websites.
 
 Updates come from GitHub Releases in the WordPress dashboard.
 

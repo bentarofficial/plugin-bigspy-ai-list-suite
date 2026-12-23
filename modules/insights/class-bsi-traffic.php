@@ -35,9 +35,11 @@ class BSI_Traffic {
 		if ( ! $site ) {
 			return 0;
 		}
-		$visits = isset( $site['data']['visits'] ) ? (int) $site['data']['visits'] : 0;
+		$estimate = $site['data']['visits'] ?? 0;
+		$visits = (int) ( is_array( $estimate ) ? ( $estimate['mid'] ?? 0 ) : $estimate );
 		if ( $visits <= 0 && ! empty( $site['data']['tranco']['rank'] ) ) {
-			$visits = (int) BSI_Estimator::monthly_visits( (int) $site['data']['tranco']['rank'] );
+			$range = BSI_Estimator::monthly_visits( (int) $site['data']['tranco']['rank'] );
+			$visits = (int) ( $range['mid'] ?? 0 );
 		}
 		return max( 0, $visits );
 	}

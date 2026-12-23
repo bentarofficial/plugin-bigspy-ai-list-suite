@@ -5,8 +5,8 @@ function bigspy_popular_table() {
     global $wpdb;
     return $wpdb->prefix . 'bigspy_listing_clicks_daily';
 }
-function bigspy_popular_window_days() { return max( 1, min( 365, absint( bsl_get( 'generator.popular_window_days', 30 ) ) ) ); }
-function bigspy_popular_retention_days() { return max( bigspy_popular_window_days(), min( 3650, absint( bsl_get( 'generator.popular_retention', 90 ) ) ) ); }
+function bigspy_popular_window_days() { return max( 1, min( 365, absint( bsl_get( 'analytics.popular_window_days', 30 ) ) ) ); }
+function bigspy_popular_retention_days() { return max( bigspy_popular_window_days(), min( 3650, absint( bsl_get( 'analytics.popular_retention', 90 ) ) ) ); }
 
 function bigspy_popular_install() {
     global $wpdb;
@@ -26,9 +26,14 @@ function bigspy_popular_install() {
     bigspy_popular_rebuild_scores();
 }
 function bigspy_popular_maybe_install() {
-    if ( get_option( 'bigspy_popular_schema_version', '' ) !== '1.0.0' ) bigspy_popular_install();
+    if ( get_option( 'bigspy_popular_schema_version', '' ) !== '1.0.0' ) {
+        bigspy_popular_install();
+    } elseif ( ! wp_next_scheduled( 'bigspy_popular_daily_maintenance' ) ) {
+        wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'bigspy_popular_daily_maintenance' );
+        bigspy_popular_rebuild_scores();
+    }
 }
-add_action( 'plugins_loaded', 'bigspy_popular_maybe_install', 20 );
+
 
 function bigspy_popular_is_bot( $agent ) {
     return $agent === '' || (bool) preg_match( '/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|monitor|headless|lighthouse|pagespeed/i', $agent );
@@ -37,7 +42,7 @@ function bigspy_popular_is_bot( $agent ) {
 function bigspy_popular_rebuild_scores() {
     global $wpdb;
     $table = bigspy_popular_table();
-    $from = wp_date( 'Y-m-d', current_time('timestamp') - ( bigspy_popular_window_days() - 1 ) * DAY_IN_SECONDS );
+    $from = wp_date( 'Y-m-d', time() - ( bigspy_popular_window_days() - 1 ) * DAY_IN_SECONDS );
     $wpdb->query( "UPDATE {$wpdb->postmeta} SET meta_value='0' WHERE meta_key='_bigspy_popular_clicks'" );
     $rows = $wpdb->get_results( $wpdb->prepare( "SELECT listing_id, SUM(click_count) total FROM {$table} WHERE click_date >= %s GROUP BY listing_id", $from ) );
     foreach ( is_array($rows) ? $rows : array() as $row ) update_post_meta( absint($row->listing_id), '_bigspy_popular_clicks', absint($row->total) );
@@ -46,7 +51,7 @@ function bigspy_popular_rebuild_scores() {
 
 function bigspy_popular_daily_maintenance() {
     global $wpdb;
-    $cutoff = wp_date( 'Y-m-d', current_time('timestamp') - ( bigspy_popular_retention_days() - 1 ) * DAY_IN_SECONDS );
+    $cutoff = wp_date( 'Y-m-d', time() - ( bigspy_popular_retention_days() - 1 ) * DAY_IN_SECONDS );
     $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . bigspy_popular_table() . ' WHERE click_date < %s', $cutoff ) );
     bigspy_popular_rebuild_scores();
 }
@@ -54,6 +59,7 @@ add_action( 'bigspy_popular_daily_maintenance', 'bigspy_popular_daily_maintenanc
 
 function bigspy_popular_query_args( $args ) {
     $args['bigspy_popular_clicks'] = 1;
+    $args['bigspy_ranked_only'] = true;
     unset( $args['meta_key'] );
     $args['orderby'] = 'date';
     $args['order'] = 'DESC';
@@ -72,15 +78,23 @@ function bigspy_popular_order_clauses( $clauses, $query ) {
     if ( in_array( $source, array( 'traffic', 'blend' ), true ) ) {
         $clauses['join'] .= " LEFT JOIN {$wpdb->postmeta} bigspy_traffic_score ON ({$wpdb->posts}.ID=bigspy_traffic_score.post_id AND bigspy_traffic_score.meta_key='_bsi_traffic_score')";
         $traffic = 'COALESCE(CAST(bigspy_traffic_score.meta_value AS UNSIGNED),0)';
+        $eligible = $traffic;
         if ( 'traffic' === $source ) {
             $score = "{$traffic} {$direction}, {$clicks} {$direction}";
         } else {
             // One click here counts as much as a tenfold jump in the website's traffic, times the weight.
             $weight = (float) apply_filters( 'bigspy_popular_traffic_weight', 5 );
+            $eligible = round( $weight, 2 ) > 0 ? "({$traffic} + {$clicks})" : $clicks;
             $score  = "({$clicks} + LOG10({$traffic} + 1) * " . number_format( max( 0, $weight ), 2, '.', '' ) . ") {$direction}";
+        }
+        if ( $query->get( 'bigspy_ranked_only' ) ) {
+            $clauses['where'] .= " AND {$eligible} > 0";
         }
         $clauses['orderby'] = "{$score}, {$wpdb->posts}.post_date DESC";
         return $clauses;
+    }
+    if ( $query->get( 'bigspy_ranked_only' ) ) {
+        $clauses['where'] .= " AND {$clicks} > 0";
     }
     $clauses['orderby'] = "{$clicks} {$direction}, {$wpdb->posts}.post_date DESC";
     return $clauses;
@@ -115,7 +129,7 @@ function bigspy_popular_track_click() {
     $now = current_time( 'mysql' );
     $result = $wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (listing_id,click_date,click_count,updated_at) VALUES (%d,%s,1,%s) ON DUPLICATE KEY UPDATE click_count=click_count+1,updated_at=VALUES(updated_at)", $listing_id, $today, $now ) );
     if ( false === $result ) { delete_transient($dedupe); delete_transient($rapid); wp_send_json_error( array('message'=>'Unable to save click'), 500 ); }
-    $from = wp_date( 'Y-m-d', current_time('timestamp') - ( bigspy_popular_window_days() - 1 ) * DAY_IN_SECONDS );
+    $from = wp_date( 'Y-m-d', time() - ( bigspy_popular_window_days() - 1 ) * DAY_IN_SECONDS );
     $score = absint( $wpdb->get_var( $wpdb->prepare( "SELECT SUM(click_count) FROM {$table} WHERE listing_id=%d AND click_date >= %s", $listing_id, $from ) ) );
     update_post_meta( $listing_id, '_bigspy_popular_clicks', $score );
     wp_send_json_success( array('counted'=>true) );
@@ -143,7 +157,7 @@ function bigspy_popular_admin_product_column( $column, $post_id ) {
     $count = absint( get_post_meta( $post_id, '_bigspy_popular_clicks', true ) );
     $days = bigspy_popular_window_days();
     echo '<strong class="bigspy-admin-opens-count">' . esc_html( number_format_i18n( $count ) ) . '</strong>';
-    echo '<span class="bigspy-admin-opens-period"> ' . esc_html( _n( 'click / %d day', 'clicks / %d days', $count, 'bigspy-ai-list-generator' ) ? sprintf( _n( 'click / %d day', 'clicks / %d days', $count, 'bigspy-ai-list-generator' ), $days ) : '' ) . '</span>';
+    echo '<span class="bigspy-admin-opens-period"> ' . esc_html( _n( 'click / %d day', 'clicks / %d days', $count, 'bigspy-ai-list-suite' ) ? sprintf( _n( 'click / %d day', 'clicks / %d days', $count, 'bigspy-ai-list-suite' ), $days ) : '' ) . '</span>';
 }
 add_action( 'manage_product_posts_custom_column', 'bigspy_popular_admin_product_column', 10, 2 );
 
@@ -168,7 +182,7 @@ function bigspy_popular_admin_column_style() {
 add_action( 'admin_head', 'bigspy_popular_admin_column_style' );
 function bigspy_popular_frontend_assets() {
     if ( ! is_singular('product') ) return;
-    wp_enqueue_script( 'bigspy-popular-analytics', plugin_dir_url(__FILE__) . 'assets/popular-analytics.js', array(), BIGSPY_AI_VERSION, true );
+    wp_enqueue_script( 'bigspy-popular-analytics', plugin_dir_url(__FILE__) . 'assets/popular-analytics.js', array(), BSL_VERSION, true );
     wp_localize_script( 'bigspy-popular-analytics', 'BIGSPY_POPULAR', array('ajaxUrl'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('bigspy_popular_click'),'listingId'=>get_queried_object_id()) );
 }
 add_action( 'wp_enqueue_scripts', 'bigspy_popular_frontend_assets' );

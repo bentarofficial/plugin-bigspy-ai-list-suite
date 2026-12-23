@@ -1,12 +1,10 @@
 <?php
-/** The three plugins this suite replaces. */
+/** Legacy plugins this suite replaces. */
 defined( 'ABSPATH' ) || exit;
 
 /** Module id => plugin name and the constant the old plugin defines when loaded. */
 function bsl_legacy_plugins() {
 	return array(
-		'generator' => array( 'name' => 'BIGSPY AI LIST Generator', 'constant' => 'BIGSPY_AI_VERSION' ),
-		'writer'    => array( 'name' => 'BIGSPY AI Post Writer', 'constant' => 'BIGSPY_POST_WRITER_VERSION' ),
 		'insights'  => array( 'name' => 'BigSpy Site Insights', 'constant' => 'BSI_VERSION' ),
 	);
 }
@@ -37,6 +35,10 @@ function bsl_legacy_deactivate() {
 
 /** True when an old plugin's code is loaded in this request, so its module must not load. */
 function bsl_legacy_loaded( $id ) {
+	// The standalone generator also defines the Popular functions.
+	if ( 'analytics' === $id ) {
+		return ( defined( 'BIGSPY_AI_VERSION' ) || function_exists( 'bigspy_popular_query_args' ) ) && ! in_array( $id, $GLOBALS['bsl_loaded_modules'] ?? array(), true );
+	}
 	$plugins = bsl_legacy_plugins();
 	return isset( $plugins[ $id ] ) && defined( $plugins[ $id ]['constant'] ) && ! in_array( $id, $GLOBALS['bsl_loaded_modules'] ?? array(), true );
 }
