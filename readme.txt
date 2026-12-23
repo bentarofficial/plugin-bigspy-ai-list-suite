@@ -2,7 +2,7 @@
 Contributors: bentar
 Requires at least: 6.4
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 2.0.0
 License: GPL-2.0-or-later
 
 Listing analytics, site insights and embed badges for directory websites.
@@ -14,6 +14,11 @@ Choose the modules you need. Listing analytics includes Popular ranking, manual 
 Updates come from GitHub Releases in the WordPress dashboard.
 
 == Changelog ==
+
+= 2.0.0 =
+* Removes Listing Generator, Post Writer and the Kyma connection. Existing listings and posts remain accessible in the WordPress editors.
+* Listing analytics retains manual listing facts, click and affiliate reporting, and Popular rankings.
+* Popular traffic scoring now uses the current Site Insights data. Site Insights and Embed badge remain independent modules.
 
 = 1.4.0 =
 * Create listing: new Pricing page URL field. The page is read and used as the main source for prices, plan limits, trials and refunds.

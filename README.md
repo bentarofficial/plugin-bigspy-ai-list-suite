@@ -6,8 +6,8 @@ WordPress plugin for directory and listing websites built with [BIGSPY AI Theme 
 - **Site Insights** monitors uptime, SSL, technology and performance and provides traffic estimates.
 - **Embed badge** lets listed websites display a directory badge.
 
-Status: 1.4.0. Install the ZIP from [Releases](https://github.com/bentarofficial/plugin-bigspy-ai-list-suite/releases/latest); later updates arrive in the WordPress dashboard.
+Status: 2.0.0. Install the ZIP from [Releases](https://github.com/bentarofficial/plugin-bigspy-ai-list-suite/releases/latest); later updates arrive in the WordPress dashboard.
 
-Updates will be delivered from GitHub Releases directly in the WordPress dashboard, like the theme.
+Version 2.0 removes Listing Generator, Post Writer and the Kyma connection. Use the WordPress editors for products and posts. Listing analytics, Site Insights and Embed badge remain available.
 
 License: GPL-2.0-or-later.
