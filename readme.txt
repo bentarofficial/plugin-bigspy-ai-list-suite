@@ -2,7 +2,7 @@
 Contributors: bentar
 Requires at least: 6.4
 Requires PHP: 7.4
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 License: GPL-2.0-or-later
 
 Listing analytics, site insights and embed badges for directory websites.
@@ -14,6 +14,9 @@ Choose the modules you need. Listing analytics includes Popular ranking, manual 
 Updates come from GitHub Releases in the WordPress dashboard.
 
 == Changelog ==
+
+= 2.0.2 =
+* The "Visit" button in the Site Insights section is now counted as a website click.
 
 = 2.0.1 =
 * Website clicks are now counted on listings served from a full page cache. The click counter no longer depends on a nonce that expires before the cache does.
