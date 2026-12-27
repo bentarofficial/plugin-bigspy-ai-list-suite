@@ -39,6 +39,14 @@ function bigspy_popular_is_bot( $agent ) {
     return $agent === '' || (bool) preg_match( '/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|monitor|headless|lighthouse|pagespeed/i', $agent );
 }
 
+// Browsers send Origin on POST; a request without it is left to the bot and duplicate checks.
+function bigspy_popular_is_same_site( $origin ) {
+    if ( $origin === '' ) return true;
+    $strip = static function ( $url ) { return preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) ); };
+    $host = $strip( $origin );
+    return $host !== '' && in_array( $host, array( $strip( home_url() ), $strip( site_url() ) ), true );
+}
+
 function bigspy_popular_rebuild_scores() {
     global $wpdb;
     $table = bigspy_popular_table();
@@ -102,7 +110,9 @@ function bigspy_popular_order_clauses( $clauses, $query ) {
 add_filter( 'posts_clauses', 'bigspy_popular_order_clauses', 20, 2 );
 
 function bigspy_popular_track_click() {
-    if ( ! check_ajax_referer( 'bigspy_popular_click', 'nonce', false ) ) wp_send_json_error( array('message'=>'Invalid request'), 403 );
+    // No nonce: full page caches keep the page longer than a nonce lives, which silently dropped clicks.
+    // This is an anonymous counter, so only refuse requests another site's page sends.
+    if ( ! bigspy_popular_is_same_site( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ?? '' ) ) ) ) wp_send_json_error( array('message'=>'Invalid request'), 403 );
     if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) wp_send_json_success( array('counted'=>false,'reason'=>'administrator') );
     $agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
     if ( bigspy_popular_is_bot( $agent ) ) wp_send_json_success( array('counted'=>false,'reason'=>'bot') );
@@ -183,6 +193,6 @@ add_action( 'admin_head', 'bigspy_popular_admin_column_style' );
 function bigspy_popular_frontend_assets() {
     if ( ! is_singular('product') ) return;
     wp_enqueue_script( 'bigspy-popular-analytics', plugin_dir_url(__FILE__) . 'assets/popular-analytics.js', array(), BSL_VERSION, true );
-    wp_localize_script( 'bigspy-popular-analytics', 'BIGSPY_POPULAR', array('ajaxUrl'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('bigspy_popular_click'),'listingId'=>get_queried_object_id()) );
+    wp_localize_script( 'bigspy-popular-analytics', 'BIGSPY_POPULAR', array('ajaxUrl'=>admin_url('admin-ajax.php'),'listingId'=>get_queried_object_id()) );
 }
 add_action( 'wp_enqueue_scripts', 'bigspy_popular_frontend_assets' );
