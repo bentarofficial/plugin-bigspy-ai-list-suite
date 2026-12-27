@@ -5,8 +5,7 @@ defined( 'ABSPATH' ) || exit;
 /** Module id => cron hooks it schedules. No translated text, so it is safe before `init`. */
 function bsl_module_ids() {
 	return array(
-		'generator' => array( 'bigspy_popular_daily_maintenance' ),
-		'writer'    => array(),
+		'analytics' => array( 'bigspy_popular_daily_maintenance' ),
 		'insights'  => array( 'bsi_refresh', 'bsi_monitor', 'bsi_daily', 'bsi_queue_all', 'bsi_resolve_post' ),
 		'badge'     => array(),
 	);
@@ -15,13 +14,9 @@ function bsl_module_ids() {
 /** Labels for the settings page. */
 function bsl_modules() {
 	return array(
-		'generator' => array(
-			'label'       => __( 'Listing Generator', 'bigspy-ai-list-suite' ),
-			'description' => __( 'Create and refresh listings with AI: listing fields, SEO metadata, web research, internal links and Popular ranking.', 'bigspy-ai-list-suite' ),
-		),
-		'writer'    => array(
-			'label'       => __( 'Post Writer', 'bigspy-ai-list-suite' ),
-			'description' => __( 'Write researched blog drafts that link to your listings.', 'bigspy-ai-list-suite' ),
+		'analytics' => array(
+			'label'       => __( 'Listing analytics', 'bigspy-ai-list-suite' ),
+			'description' => __( 'Popular ranking, website clicks, affiliate reports and manual listing facts.', 'bigspy-ai-list-suite' ),
 		),
 		'insights'  => array(
 			'label'       => __( 'Site Insights', 'bigspy-ai-list-suite' ),

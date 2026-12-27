@@ -21,8 +21,11 @@ BSI_Store::maybe_upgrade();
 BSI_Store::purge_forbidden();
 BSI_Cron::init();
 BSI_Traffic::init();
-if ( ! get_option( 'bsi_traffic_synced_at' ) ) {
+if ( ! get_option( 'bsi_traffic_synced_at' ) || ! get_option( 'bsi_midpoint_sync_queued' ) ) {
 	BSI_Traffic::schedule_sync();
+	if ( wp_next_scheduled( 'bsi_traffic_sync', array( 0 ) ) ) {
+		update_option( 'bsi_midpoint_sync_queued', 1, false );
+	}
 }
 BSI_Render::init();
 if ( is_admin() ) {

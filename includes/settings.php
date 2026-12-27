@@ -6,21 +6,12 @@ const BSL_OPTION = 'bsl_settings';
 
 function bsl_settings_defaults() {
 	return array(
-		'modules'    => array( 'generator' => 1, 'writer' => 1, 'insights' => 1, 'badge' => 1 ),
-		// Own AI connection, used only when the theme has no key (see connection.php).
-		'api_url'    => 'https://kymaapi.com/v1/chat/completions',
-		'api_key'    => '',
-		'serper_key' => '',
+		'modules'    => array( 'analytics' => 1, 'insights' => 1, 'badge' => 1 ),
 		// Delete tables, listing data and settings when the plugin is deleted.
 		'delete_data' => 0,
-		'generator'  => array(
-			'system_prompt'        => '',
-			'web_research_enabled' => 0,
-			'web_research_results' => 5,
-			'max_dynamic_labels'   => 6,
+		'analytics' => array(
 			'popular_window_days'  => 30,
 			'popular_retention'    => 90,
-			'category_mode'        => 'locked',
 			'facts_stale_days'     => 90,
 		),
 		'badge'      => array(
@@ -43,12 +34,17 @@ function bsl_settings_defaults() {
 function bsl_settings() {
 	$saved = get_option( BSL_OPTION, array() );
 	$saved = is_array( $saved ) ? $saved : array();
-	$out   = bsl_settings_defaults();
+	// Preserve the analytics preferences and opt-out from the former combined module.
+	if ( isset( $saved['modules']['generator'] ) && ! isset( $saved['modules']['analytics'] ) ) {
+		$saved['modules']['analytics'] = $saved['modules']['generator'];
+	}
+	$saved['analytics'] = $saved['analytics'] ?? $saved['generator'] ?? array();
+	$out = bsl_settings_defaults();
 	foreach ( $out as $key => $default ) {
 		if ( ! array_key_exists( $key, $saved ) ) {
 			continue;
 		}
-		$out[ $key ] = is_array( $default ) ? array_merge( $default, (array) $saved[ $key ] ) : $saved[ $key ];
+		$out[ $key ] = is_array( $default ) ? array_replace( $default, array_intersect_key( (array) $saved[ $key ], $default ) ) : $saved[ $key ];
 	}
 	return $out;
 }
@@ -67,4 +63,13 @@ function bsl_get( $path, $fallback = null ) {
 
 function bsl_update_settings( array $settings ) {
 	update_option( BSL_OPTION, $settings, false );
+}
+
+/** Masked form for display, e.g. sk-…3f9a. */
+function bsl_mask_key( $key ) {
+	$key = (string) $key;
+	if ( '' === $key ) {
+		return '';
+	}
+	return strlen( $key ) > 8 ? substr( $key, 0, 3 ) . '…' . substr( $key, -4 ) : '••••';
 }

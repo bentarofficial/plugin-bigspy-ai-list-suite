@@ -1,5 +1,5 @@
 <?php
-/** Settings page: modules, AI connection, web research key. */
+/** Settings page: modules and data retention. */
 defined( 'ABSPATH' ) || exit;
 
 
@@ -25,8 +25,6 @@ function bsl_settings_page() {
 		return;
 	}
 	$s       = bsl_settings();
-	$source  = bsl_ai_source();
-	$own_key = bsl_own_key();
 	$saved   = ! empty( $_GET['bsl_saved'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag only.
 	?>
 	<div class="wrap">
@@ -35,7 +33,7 @@ function bsl_settings_page() {
 			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'bigspy-ai-list-suite' ); ?></p></div>
 		<?php endif; ?>
 		<?php if ( ! class_exists( 'WooCommerce' ) ) : ?>
-			<div class="notice notice-warning"><p><?php esc_html_e( 'Listings are WooCommerce products. Install and activate WooCommerce to use the Listing Generator.', 'bigspy-ai-list-suite' ); ?></p></div>
+			<div class="notice notice-warning"><p><?php esc_html_e( 'Listings are WooCommerce products. Install and activate WooCommerce to use listing analytics.', 'bigspy-ai-list-suite' ); ?></p></div>
 		<?php endif; ?>
 		<?php do_action( 'bsl_settings_top' ); ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -58,42 +56,6 @@ function bsl_settings_page() {
 				<?php endforeach; ?>
 			</table>
 
-			<h2><?php esc_html_e( 'AI connection', 'bigspy-ai-list-suite' ); ?></h2>
-			<?php if ( 'theme' === $source ) : ?>
-				<p><?php esc_html_e( 'Using the AI connection of BIGSPY AI Theme WP (AI Designer). Change the key there; the fields below are only used if that key is removed.', 'bigspy-ai-list-suite' ); ?></p>
-			<?php elseif ( function_exists( 'bst_aid_key' ) ) : ?>
-				<p><?php esc_html_e( 'Tip: add your key once in the theme’s AI Designer settings and the suite will use it too.', 'bigspy-ai-list-suite' ); ?></p>
-			<?php endif; ?>
-			<table class="form-table" role="presentation">
-				<tr>
-					<th scope="row"><label for="bsl-api-url"><?php esc_html_e( 'API endpoint', 'bigspy-ai-list-suite' ); ?></label></th>
-					<td><input type="url" class="regular-text" id="bsl-api-url" name="bsl[api_url]" value="<?php echo esc_attr( $s['api_url'] ); ?>">
-						<p class="description"><?php esc_html_e( 'OpenAI-compatible chat completions URL.', 'bigspy-ai-list-suite' ); ?></p></td>
-				</tr>
-				<tr>
-					<th scope="row"><label for="bsl-api-key"><?php esc_html_e( 'API key', 'bigspy-ai-list-suite' ); ?></label></th>
-					<td><input type="password" class="regular-text" id="bsl-api-key" name="bsl[api_key]" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( $own_key ? bsl_mask_key( $own_key ) : '' ); ?>">
-						<?php if ( $own_key ) : ?>
-							<label style="margin-left:8px"><input type="checkbox" name="bsl[api_key_clear]" value="1"> <?php esc_html_e( 'Remove', 'bigspy-ai-list-suite' ); ?></label>
-						<?php endif; ?>
-						<p class="description"><?php esc_html_e( 'Leave empty to keep the saved key.', 'bigspy-ai-list-suite' ); ?></p></td>
-				</tr>
-				<tr>
-					<th scope="row"><label for="bsl-serper-key"><?php esc_html_e( 'Serper key (web research)', 'bigspy-ai-list-suite' ); ?></label></th>
-					<td><input type="password" class="regular-text" id="bsl-serper-key" name="bsl[serper_key]" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( bsl_mask_key( $s['serper_key'] ) ); ?>">
-						<?php if ( $s['serper_key'] ) : ?>
-							<label style="margin-left:8px"><input type="checkbox" name="bsl[serper_key_clear]" value="1"> <?php esc_html_e( 'Remove', 'bigspy-ai-list-suite' ); ?></label>
-						<?php endif; ?>
-						<p class="description"><?php esc_html_e( 'Optional. Used by Listing Generator and Post Writer to research the web.', 'bigspy-ai-list-suite' ); ?>
-							<?php
-							printf(
-								/* translators: %s: link to the Serper API key page */
-								esc_html__( 'Get a free key at %s (sign up, then copy the key from the API Key page).', 'bigspy-ai-list-suite' ),
-								'<a href="https://serper.dev/" target="_blank" rel="noopener noreferrer">serper.dev</a>'
-							);
-							?></p></td>
-				</tr>
-			</table>
 			<?php do_action( 'bsl_settings_sections', $s ); ?>
 			<h2><?php esc_html_e( 'Data', 'bigspy-ai-list-suite' ); ?></h2>
 			<p><label><input type="checkbox" name="bsl[delete_data]" value="1" <?php checked( ! empty( $s['delete_data'] ) ); ?>> <?php esc_html_e( 'Delete all suite data when the plugin is deleted (website insights, click statistics, settings). Listings and posts are never deleted.', 'bigspy-ai-list-suite' ); ?></label></p>
@@ -115,16 +77,6 @@ add_action( 'admin_post_bsl_save_settings', function () {
 	foreach ( array_keys( bsl_module_ids() ) as $id ) {
 		$s['modules'][ $id ] = empty( $in['modules'][ $id ] ) ? 0 : 1;
 	}
-	$url          = esc_url_raw( trim( (string) ( $in['api_url'] ?? '' ) ) );
-	$s['api_url'] = ( $url && 0 === strpos( $url, 'https://' ) ) ? $url : bsl_settings_defaults()['api_url'];
-	foreach ( array( 'api_key', 'serper_key' ) as $key ) {
-		$value = sanitize_text_field( (string) ( $in[ $key ] ?? '' ) );
-		if ( ! empty( $in[ $key . '_clear' ] ) ) {
-			$s[ $key ] = '';
-		} elseif ( '' !== $value ) {
-			$s[ $key ] = $value;
-		}
-	}
 	$s['delete_data'] = empty( $in['delete_data'] ) ? 0 : 1;
 	$s = apply_filters( 'bsl_sanitize_settings', $s, $in, $old );
 	bsl_update_settings( $s );
@@ -136,4 +88,85 @@ add_action( 'admin_post_bsl_save_settings', function () {
 	}
 	wp_safe_redirect( admin_url( 'admin.php?page=' . BSL_PAGE . '&bsl_saved=1' ) );
 	exit;
+} );
+
+/* Overview at the top of the settings page. */
+function bsl_overview() {
+	global $wpdb;
+	$out = array();
+	if ( post_type_exists( 'product' ) ) {
+		$counts            = wp_count_posts( 'product' );
+		$out['listings']   = (int) ( $counts->publish ?? 0 );
+		$out['drafts']     = (int) ( $counts->draft ?? 0 );
+	}
+	if ( class_exists( 'BSI_Store' ) ) {
+		$checks = BSI_Store::checks_table();
+		$c      = BSI_Store::counts();
+		$out['sites']         = (int) $c['sites'];
+		$out['sites_no_data'] = (int) $c['sites'] - (int) $c['fetched'];
+		// Websites whose latest uptime check failed.
+		$out['sites_down'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$checks} c JOIN (SELECT domain, MAX(checked_at) t FROM {$checks} GROUP BY domain) l ON l.domain = c.domain AND l.t = c.checked_at WHERE c.ok = 0" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table names, no input.
+	}
+	return $out;
+}
+
+add_action( 'bsl_settings_top', function () {
+	$o = bsl_overview();
+	if ( ! $o ) {
+		return;
+	}
+	$labels = array(
+		'listings'      => array( __( 'Published listings', 'bigspy-ai-list-suite' ), admin_url( 'edit.php?post_type=product' ) ),
+		'drafts'        => array( __( 'Listing drafts', 'bigspy-ai-list-suite' ), admin_url( 'edit.php?post_type=product&post_status=draft' ) ),
+		'sites_no_data' => array( __( 'Websites without data yet', 'bigspy-ai-list-suite' ), '' ),
+		'sites_down'    => array( __( 'Websites down at last check', 'bigspy-ai-list-suite' ), '' ),
+
+	);
+	echo '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:16px 0">';
+	foreach ( $labels as $key => $label ) {
+		if ( ! isset( $o[ $key ] ) ) {
+			continue;
+		}
+		$alert = in_array( $key, array( 'sites_down' ), true ) && $o[ $key ] > 0;
+		echo '<div style="min-width:150px;padding:12px 16px;background:#fff;border:1px solid ' . ( $alert ? '#d63638' : '#dcdcde' ) . ';border-radius:6px">';
+		echo '<div style="font-size:24px;font-weight:600;color:' . ( $alert ? '#d63638' : '#1d2327' ) . '">' . esc_html( number_format_i18n( $o[ $key ] ) ) . '</div>';
+		echo $label[1] ? '<a href="' . esc_url( $label[1] ) . '">' . esc_html( $label[0] ) . '</a>' : '<span>' . esc_html( $label[0] ) . '</span>';
+		echo '</div>';
+	}
+	echo '</div>';
+} );
+
+// Check the same ranked query used by the theme, only on the suite settings screen.
+add_action( 'bsl_settings_top', function () {
+	if ( ! post_type_exists( 'product' ) ) {
+		return;
+	}
+	if ( ! bsl_module_enabled( 'analytics' ) ) {
+		$message = __( 'Enable Listing analytics to rank Popular listings.', 'bigspy-ai-list-suite' );
+	} elseif ( ! function_exists( 'bigspy_popular_query_args' ) || bsl_legacy_loaded( 'analytics' ) ) {
+		return;
+	} else {
+		$source = function_exists( 'bst_popular_source_default' ) ? bst_popular_source_default() : 'blend';
+		$ids = get_posts( bigspy_popular_query_args( array(
+			'post_type'             => 'product',
+			'post_status'           => 'publish',
+			'posts_per_page'        => 1,
+			'fields'                => 'ids',
+			'suppress_filters'      => false,
+			'bigspy_popular_source' => $source,
+		) ) );
+		if ( $ids ) {
+			return;
+		}
+		$message = __( 'Popular has no ranked listings for the default source.', 'bigspy-ai-list-suite' );
+		if ( 'traffic' !== $source ) {
+			$message .= ' ' . __( 'Clicks on Visit Website count for visitors other than administrators.', 'bigspy-ai-list-suite' );
+		}
+		if ( 'clicks' !== $source ) {
+			$message .= ' ' . ( class_exists( 'BSI_Traffic' )
+				? __( 'Check whether Site Insights has traffic estimates and has synced them.', 'bigspy-ai-list-suite' )
+				: __( 'Enable Site Insights for traffic estimates.', 'bigspy-ai-list-suite' ) );
+		}
+	}
+	echo '<div class="notice notice-info inline"><p>' . esc_html( $message ) . '</p></div>';
 } );
